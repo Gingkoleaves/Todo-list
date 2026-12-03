@@ -19,7 +19,7 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: Gingkoleaves <17778161161@163.com>
-Depends: libc6 (>= 2.39), libgcc-s1, libx11-6, libxkbcommon0, libwayland-client0, libegl1, libgl1
+Depends: libc6 (>= 2.39), libgcc-s1, libx11-6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libegl1, libgl1
 Recommends: fonts-noto-cjk
 Description: Transparent grouped desktop diary
  Native Rust desktop application with encrypted local storage.
