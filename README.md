@@ -1,5 +1,7 @@
 # 留白 Liubai
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Rust 原生透明桌面日记，支持 Windows 和 Linux。不需要 PowerShell、Python 或 SQL 数据库。
 
 ## 安装
@@ -17,7 +19,7 @@ Rust 原生透明桌面日记，支持 Windows 和 Linux。不需要 PowerShell�
 
 | 分组列表 | 折叠与归档 |
 | --- | --- |
-| ![透明桌面分组待办列表](docs/images/grouped-todos.png) | ![分组折叠与归档持续天数](docs/images/archived-todos.png) |
+| <img src="docs/images/grouped-todos.png" alt="透明桌面分组待办列表" width="360" /> | <img src="docs/images/archived-todos.png" alt="分组折叠与归档持续天数" width="360" /> |
 
 ## 使用
 
@@ -56,3 +58,7 @@ Windows 透明层显式启用 DWM alpha 合成，绕过部分 OpenGL 驱动错�
 
 旧 PowerShell 原型保留在 `Diary.ps1` 和历史提交中，仅供参考；当前发布入口为 Rust 二进制。
 历史恢复见 [VERSION_HISTORY.md](VERSION_HISTORY.md)。
+
+## 开源许可
+
+本项目源码采用 [MIT License](LICENSE)，允许任何人使用、复制、修改、分发、再许可和商业使用。分发时需保留版权声明和许可证文本。第三方依赖仍遵循各自许可证。

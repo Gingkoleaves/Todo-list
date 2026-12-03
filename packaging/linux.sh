@@ -9,6 +9,7 @@ mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/applications" "$STAG
 install -m755 "$TARGET/release/liubai" "$STAGE/usr/bin/liubai"
 install -m644 packaging/liubai.desktop "$STAGE/usr/share/applications/liubai.desktop"
 install -m644 packaging/liubai.svg "$STAGE/usr/share/icons/hicolor/scalable/apps/liubai.svg"
+install -m644 LICENSE "$STAGE/usr/share/doc/liubai/copyright"
 install -m644 RELEASE.md "$STAGE/usr/share/doc/liubai/README.md"
 cat > "$STAGE/DEBIAN/control" <<EOF
 Package: liubai
@@ -24,4 +25,4 @@ Description: Transparent grouped desktop diary
 EOF
 chmod 755 "$STAGE/DEBIAN"
 dpkg-deb --root-owner-group --build "$STAGE" "dist/Liubai-$VERSION-linux-amd64.deb"
-tar -czf "dist/Liubai-$VERSION-linux-x64.tar.gz" -C "$STAGE/usr" bin/liubai share/applications/liubai.desktop share/icons/hicolor/scalable/apps/liubai.svg share/doc/liubai/README.md
+tar -czf "dist/Liubai-$VERSION-linux-x64.tar.gz" -C "$STAGE/usr" bin/liubai share/applications/liubai.desktop share/icons/hicolor/scalable/apps/liubai.svg share/doc/liubai/README.md share/doc/liubai/copyright

@@ -24,6 +24,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonce
 
 [Files]
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\target\release\liubai.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\RELEASE.md"; DestDir: "{app}"; Flags: ignoreversion
 
