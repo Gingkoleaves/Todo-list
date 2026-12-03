@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod autostart;
 mod storage;
+mod tray;
 use chrono::Local;
 use eframe::egui::{self, *};
 use std::{
@@ -39,6 +40,9 @@ struct Diary {
     smoke: bool,
     frames: u32,
     autostart: bool,
+    tray: Option<tray::Tray>,
+    hidden: bool,
+    quitting: bool,
 }
 fn input_hover(ui: &mut Ui) {
     let rect = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 28.));
@@ -163,7 +167,18 @@ impl Diary {
             autostart::enabled()
         };
         let startup_error = startup.as_ref().err().cloned();
+        let (tray, tray_error) = if smoke {
+            (None, None)
+        } else {
+            match tray::Tray::new(cc.egui_ctx.clone()) {
+                Ok(tray) => (Some(tray), None),
+                Err(e) => (None, Some(format!("无法创建系统托盘：{e}"))),
+            }
+        };
         Self {
+            tray,
+            hidden: false,
+            quitting: false,
             autostart: startup.unwrap_or(false),
             data,
             path,
@@ -176,7 +191,7 @@ impl Diary {
             folded: false,
             dragging: None,
             drop_group: None,
-            error: error.or(startup_error),
+            error: error.or(startup_error).or(tray_error),
             readonly,
             dirty: None,
             import_open: false,
@@ -185,6 +200,27 @@ impl Diary {
             smoke,
             frames: 0,
         }
+    }
+    fn hide(&mut self, ctx: &Context) {
+        if self.tray.is_none() {
+            self.error = Some("系统托盘不可用，无法隐藏窗口。可在时间行右键菜单退出。".into());
+            return;
+        }
+        self.flush();
+        self.hidden = true;
+        ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+    }
+    fn show(&mut self, ctx: &Context) {
+        self.hidden = false;
+        ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(ViewportCommand::Focus);
+    }
+    fn quit(&mut self, ctx: &Context) {
+        self.flush();
+        self.quitting = true;
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+        ctx.request_repaint();
     }
     fn changed(&mut self) {
         self.dirty = Some(Instant::now());
@@ -219,7 +255,7 @@ impl Diary {
         let close = Rect::from_min_size(pos2(rect.right() - 28., rect.top()), vec2(28., 38.));
         let lock = Rect::from_min_size(pos2(close.left() - 56., rect.top()), vec2(56., 38.));
         if button(ui, close, "close", "×", Color32::WHITE, 17.).clicked() {
-            ui.ctx().send_viewport_cmd(ViewportCommand::Close)
+            self.hide(ui.ctx())
         }
         if button(
             ui,
@@ -310,7 +346,7 @@ impl Diary {
                 ui.close();
             }
             if ui.button("退出留白").clicked() {
-                ui.ctx().send_viewport_cmd(ViewportCommand::Close)
+                self.quit(ui.ctx())
             }
         });
     }
@@ -634,6 +670,27 @@ impl Diary {
     }
 }
 impl eframe::App for Diary {
+    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        let actions: Vec<_> = self
+            .tray
+            .as_ref()
+            .map(|tray| tray.events.try_iter().collect())
+            .unwrap_or_default();
+        for action in actions {
+            match action {
+                tray::Action::Show => self.show(ctx),
+                tray::Action::Hide => self.hide(ctx),
+                tray::Action::Toggle if self.hidden => self.show(ctx),
+                tray::Action::Toggle => self.hide(ctx),
+                tray::Action::Quit => self.quit(ctx),
+            }
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting && !self.smoke {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.hide(ctx);
+        }
+    }
+
     fn clear_color(&self, _: &Visuals) -> [f32; 4] {
         [0.; 4]
     }
@@ -739,56 +796,10 @@ fn enable_native_transparency(cc: &eframe::CreationContext<'_>) {
                     };
                     DwmEnableBlurBehindWindow(h.hwnd.get() as *mut _, &blur);
                     DeleteObject(region);
-                    start_bottom_maintenance(h.hwnd.get());
                 }
             }
         }
     }
-}
-#[cfg(windows)]
-fn start_bottom_maintenance(hwnd: isize) {
-    std::thread::spawn(move || {
-        use std::ffi::c_void;
-        #[link(name = "user32")]
-        unsafe extern "system" {
-            fn SetWindowPos(
-                h: *mut c_void,
-                after: *mut c_void,
-                x: i32,
-                y: i32,
-                cx: i32,
-                cy: i32,
-                flags: u32,
-            ) -> i32;
-            fn IsWindow(h: *mut c_void) -> i32;
-        }
-        loop {
-            unsafe {
-                if IsWindow(hwnd as *mut c_void) == 0 {
-                    break;
-                }
-                SetWindowPos(
-                    hwnd as *mut c_void,
-                    (-2isize) as *mut c_void,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0x4013,
-                );
-                SetWindowPos(
-                    hwnd as *mut c_void,
-                    1usize as *mut c_void,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0x4013,
-                );
-            }
-            std::thread::sleep(Duration::from_millis(250));
-        }
-    });
 }
 fn instance_lock() -> std::io::Result<std::fs::File> {
     let dir = storage::data_dir();
@@ -851,7 +862,7 @@ fn main() -> eframe::Result {
             .with_decorations(false)
             .with_transparent(true)
             .with_resizable(false)
-            .with_window_level(WindowLevel::AlwaysOnBottom)
+            .with_window_level(WindowLevel::Normal)
             .with_icon(app_icon()),
         renderer: eframe::Renderer::Glow,
         ..Default::default()

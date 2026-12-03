@@ -95,7 +95,7 @@ jobs:
       - name: Install Linux GUI dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libgl1-mesa-dev libegl1-mesa-dev xvfb fonts-noto-cjk
+          sudo apt-get install -y libgtk-3-dev libayatana-appindicator3-dev libxdo-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libgl1-mesa-dev libegl1-mesa-dev xvfb fonts-noto-cjk
       - name: Install Rust toolchain
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt
@@ -162,7 +162,7 @@ jobs:
           - 构建记录：https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
           - Windows：双击 setup.exe 安装，保留原有加密数据。
           - Linux：Ubuntu 24.04 x64 deb 和 tar.gz；窗口层级支持取决于桌面合成器。
-          - 包含常驻底层、透明界面、开机自启滑动开关、全平台统一图标与 MIT 许可证。
+          - 包含托盘后台常驻、普通浮动窗口、透明界面、开机自启滑动开关、全平台统一图标与 MIT 许可证。
           - SHA256SUMS.txt 可用于验证下载文件，安装包未代码签名。
           EOF
       - name: Publish only after both platforms succeed
