@@ -1,7 +1,7 @@
-[Setup]
+﻿[Setup]
 AppId={{AFC81D63-22EB-4D90-A65E-83E4368F2C14}
 AppName=留白 Liubai
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Liubai
 DefaultDirName={localappdata}\Programs\Liubai
 DefaultGroupName=留白
@@ -9,7 +9,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=Liubai-1.0.0-windows-x64-setup
+OutputBaseFilename=Liubai-1.0.1-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

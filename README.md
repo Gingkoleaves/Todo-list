@@ -6,7 +6,7 @@ Rust 原生透明桌面日记，支持 Windows 和 Linux。不需要 PowerShell�
 
 在 [Releases](https://github.com/Gingkoleaves/Todo-list/releases) 下载：
 
-- Windows 10/11 x64：`Liubai-1.0.0-windows-x64-setup.exe`，双击安装，提供桌面/开始菜单快捷方式与卸载程序。
+- Windows 10/11 x64：`Liubai-1.0.1-windows-x64-setup.exe`，双击安装，提供桌面/开始菜单快捷方式与卸载程序。
 - Ubuntu 24.04 / 同等 glibc 的 Debian 系 Linux x64：`.deb` 安装包；其他兼容发行版可用 `.tar.gz`。
 
 安装包暂未代码签名。Linux 透明、置顶、定位支持取决于桌面合成器；Wayland 通常限制精确窗口位置。

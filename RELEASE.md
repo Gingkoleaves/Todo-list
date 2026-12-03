@@ -1,4 +1,4 @@
-# 留白 1.0.0
+# 留白 1.0.1
 
 Rust 原生透明桌面日记。双击安装包安装，再从桌面或开始菜单启动，无需 Python、PowerShell、Rust 或终端。
 
@@ -17,3 +17,5 @@ Linux 数据：$XDG_DATA_HOME/liubai 或 ~/.local/share/liubai，以 AES-256-GCM
 Linux 的透明、置顶和窗口定位能力取决于桌面合成器，Wayland 可能限制位置控制。
 
 此安装包尚未使用商业代码签名证书签名。
+
+1.0.1：常驻其他应用下方。Windows 会异步维持底层；Linux 的底层请求由窗口管理器执行。
