@@ -683,9 +683,60 @@ fn enable_native_transparency(cc: &eframe::CreationContext<'_>) {
                     };
                     DwmEnableBlurBehindWindow(h.hwnd.get() as *mut _, &blur);
                     DeleteObject(region);
+                    pin_to_bottom(h.hwnd.get());
                 }
             }
         }
+    }
+}
+#[cfg(windows)]
+unsafe fn pin_to_bottom(hwnd: isize) {
+    use std::ffi::c_void;
+    #[repr(C)]
+    struct WindowPos {
+        hwnd: *mut c_void,
+        after: *mut c_void,
+        x: i32,
+        y: i32,
+        cx: i32,
+        cy: i32,
+        flags: u32,
+    }
+    #[link(name = "comctl32")]
+    unsafe extern "system" {
+        fn SetWindowSubclass(
+            hwnd: *mut c_void,
+            callback: unsafe extern "system" fn(
+                *mut c_void,
+                u32,
+                usize,
+                isize,
+                usize,
+                usize,
+            ) -> isize,
+            id: usize,
+            data: usize,
+        ) -> i32;
+        fn DefSubclassProc(hwnd: *mut c_void, msg: u32, wp: usize, lp: isize) -> isize;
+    }
+    unsafe extern "system" fn keep_bottom(
+        hwnd: *mut c_void,
+        msg: u32,
+        wp: usize,
+        lp: isize,
+        _id: usize,
+        _data: usize,
+    ) -> isize {
+        if msg == 0x0046 && lp != 0 {
+            let pos = unsafe { &mut *(lp as *mut WindowPos) };
+            if pos.flags & 0x0004 == 0 {
+                pos.after = 1usize as *mut c_void;
+            }
+        }
+        unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
+    }
+    unsafe {
+        SetWindowSubclass(hwnd as *mut c_void, keep_bottom, 0x4C42, 0);
     }
 }
 fn instance_lock() -> std::io::Result<std::fs::File> {
@@ -767,7 +818,7 @@ fn main() -> eframe::Result {
             .with_decorations(false)
             .with_transparent(true)
             .with_resizable(false)
-            .with_always_on_top()
+            .with_window_level(WindowLevel::AlwaysOnBottom)
             .with_icon(app_icon()),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
