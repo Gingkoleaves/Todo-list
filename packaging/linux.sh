@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-VERSION=1.0.1
+VERSION=${LIUBAI_VERSION:-1.0.1}
+mkdir -p dist
 TARGET=${CARGO_TARGET_DIR:-target}
 STAGE=$(mktemp -d /tmp/liubai-package.XXXXXX)
 trap 'rm -rf "$STAGE"' EXIT

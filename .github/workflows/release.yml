@@ -1,0 +1,178 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_VERSION: 1.96.0
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        shell: bash
+        run: |
+          base=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          version="${base}-build.${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      LIUBAI_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal --component rustfmt
+          rustup default $env:RUST_VERSION
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-rust-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+      - name: Format and tests
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build release
+        run: cargo build --release --locked
+      - name: Compile Windows installer
+        run: |
+          $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if ($compiler) { $iscc = $compiler.Source }
+          else { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path -LiteralPath $iscc)) { throw 'Inno Setup compiler not found' }
+          & $iscc "/DBuildVersion=$env:LIUBAI_VERSION" packaging/windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify GUI subsystem and installer
+        run: |
+          $binary = [IO.File]::ReadAllBytes((Resolve-Path target/release/liubai.exe))
+          $pe = [BitConverter]::ToInt32($binary, 0x3c)
+          if ([BitConverter]::ToUInt16($binary, $pe + 24 + 68) -ne 2) { throw 'Executable must use Windows GUI subsystem' }
+          $setup = (Resolve-Path "dist/Liubai-$env:LIUBAI_VERSION-windows-x64-setup.exe").Path
+          $destination = Join-Path $env:RUNNER_TEMP 'Liubai-install-test'
+          $args = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/TASKS=""', "/DIR=`"$destination`"")
+          $process = Start-Process $setup -ArgumentList $args -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer failed: $($process.ExitCode)" }
+          if ((Get-FileHash "$destination/liubai.exe").Hash -ne (Get-FileHash target/release/liubai.exe).Hash) { throw 'Installed executable differs from build' }
+          if (-not (Test-Path "$destination/liubai.ico")) { throw 'Shortcut icon missing in installation' }
+          if (-not (Test-Path "$destination/LICENSE")) { throw 'License missing in installation' }
+          $process = Start-Process "$destination/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Uninstall check failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*-windows-x64-setup.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LIUBAI_VERSION: ${{ needs.version.outputs.version }}
+      XDG_DATA_HOME: ${{ runner.temp }}/liubai-test-data
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libegl1-mesa-dev xvfb fonts-noto-cjk
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt
+          rustup default "$RUST_VERSION"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: linux-rust-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+      - name: Format and tests
+        run: |
+          cargo fmt --check
+          cargo test --locked
+      - name: Build and launch GUI
+        run: |
+          cargo build --release --locked
+          timeout 45 xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 target/release/liubai --smoke-test
+      - name: Build and verify packages
+        run: |
+          sh packaging/linux.sh
+          dpkg-deb --info "dist/Liubai-$LIUBAI_VERSION-linux-amd64.deb"
+          dpkg-deb --extract "dist/Liubai-$LIUBAI_VERSION-linux-amd64.deb" "$RUNNER_TEMP/liubai-deb"
+          cmp target/release/liubai "$RUNNER_TEMP/liubai-deb/usr/bin/liubai"
+          test -f "$RUNNER_TEMP/liubai-deb/usr/share/doc/liubai/copyright"
+          tar -tzf "dist/Liubai-$LIUBAI_VERSION-linux-x64.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            dist/*-linux-amd64.deb
+            dist/*-linux-x64.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create checksums and release notes
+        run: |
+          cd dist
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 3
+          sha256sum *.exe *.deb *.tar.gz > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          cd ..
+          cat > release-notes.md <<EOF
+          本版本由 GitHub Actions 在 Windows 和 Linux runner 上自动测试、构建及打包。
+
+          - 源码提交：$GITHUB_SHA
+          - 构建记录：https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          - Windows：双击 setup.exe 安装，保留原有加密数据。
+          - Linux：Ubuntu 24.04 x64 deb 和 tar.gz；窗口层级支持取决于桌面合成器。
+          - 包含常驻底层、透明界面、开机自启滑动开关、全平台统一图标与 MIT 许可证。
+          - SHA256SUMS.txt 可用于验证下载文件，安装包未代码签名。
+          EOF
+      - name: Publish only after both platforms succeed
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "留白 Liubai $RELEASE_VERSION" --notes-file release-notes.md --draft
+          fi
+          gh release upload "$RELEASE_TAG" dist/* --clobber
+          current_main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          latest=false
+          if [ "$current_main" = "$GITHUB_SHA" ]; then latest=true; fi
+          gh release edit "$RELEASE_TAG" --draft=false --latest="$latest"
+          gh release view "$RELEASE_TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'

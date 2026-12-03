@@ -814,26 +814,8 @@ fn instance_lock() -> std::io::Result<std::fs::File> {
     Ok(file)
 }
 fn app_icon() -> IconData {
-    let mut pixels = vec![0u8; 64 * 64 * 4];
-    for y in 0..64 {
-        for x in 0..64 {
-            let i = (y * 64 + x) * 4;
-            let inside = (8..56).contains(&x) && (8..56).contains(&y);
-            if inside {
-                pixels[i..i + 4].copy_from_slice(&[37, 61, 67, 255]);
-            }
-            if (18..46).contains(&x)
-                && ((21..25).contains(&y) || (32..36).contains(&y) || (43..47).contains(&y))
-            {
-                pixels[i..i + 4].copy_from_slice(&[174, 233, 216, 255]);
-            }
-        }
-    }
-    IconData {
-        rgba: pixels,
-        width: 64,
-        height: 64,
-    }
+    eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
+        .expect("bundled application icon")
 }
 fn main() -> eframe::Result {
     let args: Vec<_> = std::env::args().collect();

@@ -64,3 +64,15 @@ Windows 透明层显式启用 DWM alpha 合成，绕过部分 OpenGL 驱动错�
 ## 开源许可
 
 本项目源码采用 [MIT License](LICENSE)，允许任何人使用、复制、修改、分发、再许可和商业使用。分发时需保留版权声明和许可证文本。第三方依赖仍遵循各自许可证。
+
+## 自动发布
+
+每次推送到 `main`，GitHub Actions 会测试并构建 Windows/Linux 安装包，只有两个平台全部成功后才发布 Release。版本号采用 `v基础版本-build.运行编号`，每次提交独立保留，不覆盖旧版本；重复运行同一次 CI 会更新同一个构建版本。
+
+Windows CI 验证无控制台子系统、实际安装/卸载与文件一致性；Linux CI 验证 GUI 启动、deb 和 tar.gz 包内容。全部下载附带 SHA-256 校验文件。
+
+[查看发布 CI](https://github.com/Gingkoleaves/Todo-list/actions/workflows/release.yml) · [下载最新版本](https://github.com/Gingkoleaves/Todo-list/releases/latest)
+
+### 应用图标
+
+任务栏、Windows 桌面快捷方式、安装程序和 Linux 应用菜单使用统一的薄荷绿记事页图标。Windows 程序内嵌多尺寸图标（16–256 px），快捷方式随安装更新。图标源文件与生成脚本位于 `packaging/generate-icons.py`，开发时可用 Pillow 重新生成。
