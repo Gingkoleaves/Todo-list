@@ -28,12 +28,13 @@ function Save-Data {
 </Window.Resources>
 <Border Margin="3" CornerRadius="20" BorderThickness="0" Padding="12,8,12,12"><Border.Background><SolidColorBrush Color="#01182028"/></Border.Background>
 
-<Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <Border x:Name="Header" Background="#803D5362" CornerRadius="8" Padding="10,8" Margin="0,0,0,12" ToolTip="点击展开或收起，按住拖动"><DockPanel><Button x:Name="Close" DockPanel.Dock="Right" Content="×" ToolTip="关闭"/><TextBlock x:Name="Date" FontSize="19" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/></DockPanel></Border>
-<Grid x:Name="GroupInput" Grid.Row="2" Margin="0,8,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions><Border Background="#26374856" CornerRadius="6" Padding="8,7"><Grid><TextBox x:Name="QuickGroup" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF" CaretBrush="#FFFFFF" FontSize="14"/><TextBlock x:Name="QuickGroupHint" Text="新建组" Foreground="#B8C8D2" FontSize="14" IsHitTestVisible="False"/></Grid></Border><Button x:Name="NewGroup" Grid.Column="1" Content="✓" Foreground="#DAFFF2"/></Grid><ScrollViewer x:Name="ListArea" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Rows"/></ScrollViewer><Grid x:Name="ItemInput" Grid.Row="3" Margin="0,8,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions><Border Background="#26374856" CornerRadius="6" Padding="8,7"><Grid><TextBox x:Name="QuickTitle" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF" CaretBrush="#FFFFFF" FontSize="14"/><TextBlock x:Name="QuickTitleHint" Text="新建事项" Foreground="#B8C8D2" FontSize="14" IsHitTestVisible="False"/></Grid></Border><Button x:Name="New" Grid.Column="1" Content="✓" Foreground="#DAFFF2"/></Grid></Grid></Border></Window>
+<Grid x:Name="GroupInput" Grid.Row="2" Margin="0,8,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions><Border Background="#26374856" CornerRadius="6" Padding="8,7"><Grid><TextBox x:Name="QuickGroup" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF" CaretBrush="#FFFFFF" FontSize="14"/><TextBlock x:Name="QuickGroupHint" Text="新建组" Foreground="#B8C8D2" FontSize="14" IsHitTestVisible="False"/></Grid></Border><Button x:Name="NewGroup" Grid.Column="1" Content="✓" Foreground="#DAFFF2"/></Grid><ScrollViewer x:Name="ListArea" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Rows"/></ScrollViewer><Grid x:Name="ItemInput" Grid.Row="3" Margin="0,8,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions><Border Background="#26374856" CornerRadius="6" Padding="8,7"><Grid><TextBox x:Name="QuickTitle" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF" CaretBrush="#FFFFFF" FontSize="14"/><TextBlock x:Name="QuickTitleHint" Text="新建事项" Foreground="#B8C8D2" FontSize="14" IsHitTestVisible="False"/></Grid></Border><Button x:Name="New" Grid.Column="1" Content="✓" Foreground="#DAFFF2"/></Grid><Thumb x:Name="HeightGrip" Grid.Row="4" Height="18" Cursor="SizeNS" ToolTip="上下拖动调整高度"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Background="Transparent"><Border Width="42" Height="3" CornerRadius="1.5" Background="White" Opacity="0.85" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid></ControlTemplate></Thumb.Template></Thumb></Grid></Border></Window>
 "@
 $global:window = [Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($xaml))
 $global:rows = $window.FindName('Rows')
+$window.FindName('HeightGrip').Add_DragDelta({ $window.Height = [Math]::Max($window.MinHeight, $window.Height + $_.VerticalChange) })
 $global:dragScrollY = -1
 $global:dragActive = $false
 $global:dropSection = $null
@@ -54,7 +55,7 @@ $scrollTimer.Add_Tick({ Scroll-DragEdge }); $scrollTimer.Start()
 function Toggle-List {
     $global:folded = -not $global:folded
     if ($global:folded) { $global:expandedHeight = $window.Height; $window.MinHeight = 60; $window.Height = 70 } else { $window.MinHeight = 280; $window.Height = $global:expandedHeight }
-    foreach ($id in @('GroupInput','ItemInput','ListArea')) { $window.FindName($id).Visibility = if ($global:folded) { 'Collapsed' } else { 'Visible' } }
+    foreach ($id in @('GroupInput','ItemInput','ListArea','HeightGrip')) { $window.FindName($id).Visibility = if ($global:folded) { 'Collapsed' } else { 'Visible' } }
 }
 $window.FindName('Date').Text = Get-Date -Format 'yyyy-MM-dd  HH:mm'
 $timer = [Windows.Threading.DispatcherTimer]::new(); $timer.Interval = [TimeSpan]::FromSeconds(1)
@@ -65,6 +66,7 @@ function Delete-Record($id) {
     $global:items = @($global:items | Where-Object id -ne $id); Save-Data; Render-Rows
 }
 function Delete-Group($name) {
+    if ($name -eq '日常') { return }
     if (@($global:items | Where-Object group -eq $name).Count -gt 0) {
         if (-not $SmokeTest) { $null = [Windows.MessageBox]::Show('请先删除组内所有事项（包括 archived），再删除此组。','组内仍有事项','OK','Information') }
         return
@@ -77,6 +79,16 @@ function Fade-In($element) {
     $animation = [Windows.Media.Animation.DoubleAnimation]::new(0.4,1,[Windows.Duration]::new([TimeSpan]::FromMilliseconds(180)))
     $element.BeginAnimation([Windows.UIElement]::OpacityProperty,$animation)
 }
+function Set-Archived($item, $done) {
+    $item.done = $done
+    $stamp = if ($done) { Get-Date -Format o } else { $null }
+    $item | Add-Member -NotePropertyName archivedAt -NotePropertyValue $stamp -Force
+}
+function Duration-Label($item) {
+    if (-not $item.created -or -not $item.archivedAt) { return '时长未知' }
+    $days = ([datetime]$item.archivedAt).Date.Subtract(([datetime]$item.created).Date).Days
+    return ([Math]::Max(0,$days).ToString() + ' 天')
+}
 function Make-Row($item) {
     $row = [Windows.Controls.DockPanel]::new(); $row.Margin = '0,3,0,3'; $row.Background = 'Transparent'
     $row.Add_MouseEnter({ $this.Background = '#35FFFFFF' }); $row.Add_MouseLeave({ $this.Background = 'Transparent' })
@@ -85,10 +97,11 @@ function Make-Row($item) {
     $check = [Windows.Controls.CheckBox]::new(); $check.IsChecked = $item.done; $check.VerticalAlignment = 'Center'; $check.Margin = '9,0,3,0'
     $check.ToolTip = if ($item.done) { '恢复事项' } else { '归档事项' }
     [Windows.Controls.DockPanel]::SetDock($check,'Right'); $null = $row.Children.Add($check)
-    $check.Add_Click({ $item.done = [bool]$this.IsChecked; Save-Data; Render-Rows }.GetNewClosure())
+    $check.Add_Click({ Set-Archived $item ([bool]$this.IsChecked); Save-Data; Render-Rows }.GetNewClosure())
     $date = [Windows.Controls.TextBlock]::new(); $date.FontSize = 11; $date.Foreground = '#D4E2EB'; $date.VerticalAlignment = 'Center'
     $date.Text = if ($item.created) { ([datetime]$item.created).ToString('yyyy-MM-dd') } else { '—' }
     $date.ToolTip = if ($item.created) { ([datetime]$item.created).ToString('yyyy-MM-dd HH:mm') } else { '旧记录未保存创建日期' }
+    if ($item.done) { $date.Text = Duration-Label $item; $date.ToolTip = if ($item.archivedAt) { '创建：' + $item.created + "`n归档：" + $item.archivedAt } else { '旧归档未记录归档时间，无法计算持续天数' } }
     [Windows.Controls.DockPanel]::SetDock($date,'Right'); $null = $row.Children.Add($date)
     $button = [Windows.Controls.Button]::new(); $button.HorizontalContentAlignment = 'Left'; $button.Padding = '4,8'; $button.Foreground = '#FFFFFF'; $button.ToolTip = $item.description
     $text = [Windows.Controls.TextBlock]::new(); $text.Text = $item.title; $text.TextTrimming = 'CharacterEllipsis'; $text.FontSize = 14
@@ -140,12 +153,13 @@ function Render-Rows {
         $alpha = if ($global:selected -eq $name) { '50' } else { '12' }
         $baseColor = '#' + $alpha + $color.Substring(1)
         $heading.Background = $baseColor; $heading.Tag = $baseColor
+        $heading.Add_SizeChanged({ $this.Clip = [Windows.Media.RectangleGeometry]::new([Windows.Rect]::new(0,0,$this.ActualWidth,$this.ActualHeight),7,7) })
 
         $remove = [Windows.Controls.Button]::new(); $remove.Content = '×'; $remove.ToolTip = '删除组'; $remove.Padding = '6,3'; $remove.Tag = $name; [Windows.Controls.DockPanel]::SetDock($remove,'Right'); $null = $heading.Children.Add($remove); $remove.Add_Click({ Delete-Group ([string]$this.Tag) })
         $archiveButton = [Windows.Controls.Button]::new(); $archiveButton.Content = "archived · $($archived.Count)"; $archiveButton.FontSize = 11
         $archiveButton.Foreground = '#EDF3F7'
         $archiveButton.ToolTip = '显示 / 隐藏本组归档事项'
-        $archiveButton.FontWeight = if ($global:archiveOpen[$name]) { 'Bold' } else { 'Normal' }
+        $archiveButton.FontWeight = 'Normal'; $archiveButton.Width = 84
         $archiveButton.Tag = $name
         $archiveButton.Add_Click({ $key = [string]$this.Tag; $global:archiveOpen[$key] = -not $global:archiveOpen[$key]; Render-Rows })
         [Windows.Controls.DockPanel]::SetDock($archiveButton,'Right')
@@ -153,6 +167,8 @@ function Render-Rows {
         $count = [Windows.Controls.TextBlock]::new(); $count.Text = "active · $(@($members | Where-Object { -not $_.done }).Count)"; $count.FontSize = 11; $count.Foreground = '#EDF3F7'; $count.VerticalAlignment = 'Center'; $count.Margin = '4,0,4,0'
         [Windows.Controls.DockPanel]::SetDock($count,'Right'); $null = $heading.Children.Add($count)
         foreach ($control in @($remove,$archiveButton)) { $control.FontSize = 11; $control.Foreground = '#EDF3F7'; $control.Height = 36; $control.VerticalAlignment = 'Center'; $control.Padding = '5,0' }
+        $remove.Width = 24; if ($members.Count -gt 0 -or $name -eq '日常') { $remove.Visibility = 'Hidden' }
+        $count.Width = 60; $count.FontWeight = 'Normal'
         $choose.Foreground = $color; $circle.Stroke = $color; if (-not $global:groupClosed[$name]) { $circle.Fill = $color }; $count.Foreground = $color; $archiveButton.Foreground = $color; $remove.Foreground = $color
         $choose.Height = 36; $choose.Padding = '8,0'
         $null = $heading.Children.Add($choose)
@@ -277,6 +293,23 @@ if ($SmokeTest) {
     $global:dragScrollY = 2; Scroll-DragEdge; $window.UpdateLayout()
     if ($global:scroller.VerticalOffset -ne 0) { throw 'Upward drag scrolling failed' }
     $global:dragActive = $false
+    $sample = [pscustomobject]@{done=$false;created='2026-12-01T10:00:00';archivedAt=$null}
+    Set-Archived $sample $true
+    if (-not $sample.archivedAt) { throw 'Archive timestamp missing' }
+    $sample.archivedAt = '2026-12-03T15:00:00'
+    if ((Duration-Label $sample) -ne '2 天') { throw 'Duration calculation failed' }
+    Set-Archived $sample $false
+    if ($sample.archivedAt) { throw 'Restore must clear archive time' }
+    $global:groups += '日常'; Render-Rows
+    $daily = $global:rows.Children | Where-Object Tag -eq '日常'
+    if ($daily.Children[0].Children[0].Visibility -ne 'Hidden') { throw 'Daily delete must be hidden' }
+    Delete-Group '日常'
+    if ($global:groups -notcontains '日常') { throw 'Daily group must be protected' }
+    $head = $global:rows.Children[0].Children[0]
+    if ($head.Children[0].Visibility -ne 'Hidden' -or $head.Children[1].Width -ne 84 -or $head.Children[2].Width -ne 60) { throw 'Header layout failed' }
+    $oldHeight = $window.Height
+    $window.FindName('HeightGrip').RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(0,20))
+    if ($window.Height -ne $oldHeight + 20) { throw 'Height grip failed' }
     $window.Close(); 'Group click, archive toggle, creation and restore checks OK'; exit
 }
 $null = $window.ShowDialog()
