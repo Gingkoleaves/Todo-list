@@ -31,6 +31,8 @@ Rust 原生透明桌面日记，支持 Windows 和 Linux。不需要 PowerShell�
 - 非空组不能删除，日常组不可删除；删除事项是直接删除，请谨慎操作。
 - 右键时间条 → 导入旧版日记 → 填写 `entries.json` 所在目录。按 ID 去重，保留原文件。
 
+顶部右侧“自启”滑动开关控制登录后自动启动，默认关闭。Windows 使用当前用户 Run 项，Linux 使用 XDG Autostart，无需管理员权限。
+
 ## 数据
 
 - Windows：`%LOCALAPPDATA%\Liubai\diary.enc`，使用当前 Windows 用户的 DPAPI 加密。

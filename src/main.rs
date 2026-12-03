@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod autostart;
 mod storage;
 use chrono::Local;
 use eframe::egui::{self, *};
@@ -37,6 +38,7 @@ struct Diary {
     notice: String,
     smoke: bool,
     frames: u32,
+    autostart: bool,
 }
 fn input_hover(ui: &mut Ui) {
     let rect = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 28.));
@@ -155,7 +157,14 @@ impl Diary {
         }
         cc.egui_ctx
             .send_viewport_cmd(ViewportCommand::InnerSize(vec2(data.size[0], data.size[1])));
+        let startup = if smoke {
+            Ok(false)
+        } else {
+            autostart::enabled()
+        };
+        let startup_error = startup.as_ref().err().cloned();
         Self {
+            autostart: startup.unwrap_or(false),
             data,
             path,
             selected: "日常".into(),
@@ -167,7 +176,7 @@ impl Diary {
             folded: false,
             dragging: None,
             drop_group: None,
-            error,
+            error: error.or(startup_error),
             readonly,
             dirty: None,
             import_open: false,
@@ -233,13 +242,60 @@ impl Diary {
             self.data.locked = !self.data.locked;
             self.changed();
         }
-        let title = Rect::from_min_max(rect.min, pos2(lock.left(), rect.bottom()));
+        let switch =
+            Rect::from_center_size(pos2(lock.left() - 39., rect.center().y), vec2(70., 26.));
+        let sr = ui.interact(switch, Id::new("autostart-switch"), Sense::click());
+        if sr.clicked() && !self.smoke {
+            match autostart::set(!self.autostart) {
+                Ok(()) => self.autostart = !self.autostart,
+                Err(e) => self.error = Some(e),
+            }
+        }
+        let progress =
+            ui.ctx()
+                .animate_bool_with_time(Id::new("autostart-animation"), self.autostart, 0.18);
+        let background = if self.autostart {
+            Color32::from_rgba_unmultiplied(85, 160, 143, 125)
+        } else {
+            Color32::from_white_alpha(if sr.hovered() { 40 } else { 22 })
+        };
+        ui.painter().rect_filled(switch, 13, background);
+        ui.painter().text(
+            pos2(switch.left() + 7., switch.center().y),
+            Align2::LEFT_CENTER,
+            "自启",
+            FontId::proportional(11.),
+            if self.autostart {
+                COLORS[4]
+            } else {
+                Color32::from_gray(210)
+            },
+        );
+        let track = Rect::from_center_size(
+            pos2(switch.right() - 20., switch.center().y),
+            vec2(28., 16.),
+        );
+        ui.painter()
+            .rect_filled(track, 8, Color32::from_black_alpha(65));
+        ui.painter().circle_filled(
+            pos2(track.left() + 8. + progress * 12., track.center().y),
+            6.,
+            if self.autostart {
+                COLORS[4]
+            } else {
+                Color32::from_gray(190)
+            },
+        );
+        let title = Rect::from_min_max(rect.min, pos2(switch.left() - 3., rect.bottom()));
         let r = ui.interact(title, Id::new("time"), Sense::click_and_drag());
         ui.painter().text(
             pos2(title.left() + 10., title.center().y),
             Align2::LEFT_CENTER,
             Local::now().format("%Y-%m-%d  %H:%M").to_string(),
-            FontId::new(20., FontFamily::Name("bold".into())),
+            FontId::new(
+                (title.width() / 210. * 20.).clamp(14., 20.),
+                FontFamily::Name("bold".into()),
+            ),
             Color32::WHITE,
         );
         if r.clicked() {

@@ -34,3 +34,6 @@ Name: "{autodesktop}\留白"; Filename: "{app}\liubai.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\liubai.exe"; Description: "Launch Liubai"; Flags: nowait postinstall skipifsilent
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Liubai"; Flags: uninsdeletevalue dontcreatekey
