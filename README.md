@@ -1,8 +1,50 @@
-# 留白
-双击「启动日记.bat」。Windows 原生 WPF，无额外依赖。
-304px 窄窗，近乎全透明底色，青绿至淡紫渐变圆角边框。
-最下方新建：填写分组、标题与描述；同名分组自动合并。
-点击标题编辑，悬停查看描述，右侧勾选完成；点击分组折叠。
-拖动顶部移动，◇ 切换置顶，× 退出。
-记录持久保存在 entries.json，上一版保存在 entries.json.bak。
-记录跨天保留；顶部日期仅显示今天。此版不包含 PinToDesk 的桌面宿主绑定、托盘或鼠标穿透。
+# 留白 Liubai
+
+Rust 原生透明桌面日记，支持 Windows 和 Linux。不需要 PowerShell、Python 或 SQL 数据库。
+
+## 安装
+
+在 [Releases](https://github.com/Gingkoleaves/Todo-list/releases) 下载：
+
+- Windows 10/11 x64：`Liubai-1.0.0-windows-x64-setup.exe`，双击安装，提供桌面/开始菜单快捷方式与卸载程序。
+- Ubuntu 24.04 / 同等 glibc 的 Debian 系 Linux x64：`.deb` 安装包；其他兼容发行版可用 `.tar.gz`。
+
+安装包暂未代码签名。Linux 透明、置顶、定位支持取决于桌面合成器；Wayland 通常限制精确窗口位置。
+
+## 使用
+
+- 点击顶部时间条收起/展开；拖动移动，锁定按钮禁止移动及缩放。
+- 底部白色横杠调整高度，滚轮滚动，无可见滚动条。
+- 新建组和事项支持 Enter 或右侧对钩。点击组标题切换折叠并选中组。
+- 事项点击后原地编辑标题和描述，自动保存；拖到整个组区域可换组，列表边缘自动滚动。
+- 勾选归档后显示持续天数，archived 按钮控制每组归档显示，选中时加粗。
+- 非空组不能删除，日常组不可删除；删除事项是直接删除，请谨慎操作。
+- 右键时间条 → 导入旧版日记 → 填写 `entries.json` 所在目录。按 ID 去重，保留原文件。
+
+## 数据
+
+- Windows：`%LOCALAPPDATA%\Liubai\diary.enc`，使用当前 Windows 用户的 DPAPI 加密。
+- Linux：`$XDG_DATA_HOME/liubai`（默认 `~/.local/share/liubai`），AES-256-GCM；密钥 `key.bin` 权限 0600、目录 0700。
+- 备份为 `diary.bak`，同样加密。卸载不删除个人数据。Linux 备份须同时保留密钥；Windows 密文依赖原用户凭据。两个平台的密文不能直接互换。
+- 旧归档未记录完成时间时显示“时长未知”，不伪造历史日期。
+- 数据损坏或解密失败时停止写入并显示错误，原文件保留。
+
+## 构建
+
+Rust 1.92+；项目固定 GUI 依赖并提交 Cargo.lock。
+
+```sh
+cargo test --locked
+cargo build --release --locked
+```
+
+Windows 使用 MSVC 工具链；运行 Inno Setup 7 的 `ISCC.exe packaging/windows.iss` 生成安装包。
+Linux 需要 gcc、pkg-config 和桌面图形运行库；运行 `sh packaging/linux.sh` 生成 deb 和 tar.gz。中文字体建议安装 `fonts-noto-cjk`。
+`liubai --smoke-test` 只用于开发验证，普通使用直接从应用菜单启动。
+
+Windows 透明层显式启用 DWM alpha 合成，绕过部分 OpenGL 驱动错误报告透明能力导致的黑底。
+
+## 历史
+
+旧 PowerShell 原型保留在 `Diary.ps1` 和历史提交中，仅供参考；当前发布入口为 Rust 二进制。
+历史恢复见 [VERSION_HISTORY.md](VERSION_HISTORY.md)。

@@ -5,3 +5,9 @@ groups.json.*
 preview.png
 *.tmp
 __pycache__/
+/target/
+/target-linux/
+/tools/
+/dist/
+*.enc
+*.enc.*

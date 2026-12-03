@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Liubai
+Name[zh_CN]=留白
+Comment=Transparent grouped desktop diary
+Exec=liubai
+Icon=liubai
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=liubai
