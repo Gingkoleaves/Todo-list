@@ -7,6 +7,7 @@ $global:selected = '日常'
 $global:archiveOpen = @{}
 $global:groupClosed = @{}
 $global:folded = $false
+$global:locked = $false
 $global:items = @()
 if (Test-Path $file) { $global:items = @((Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json) | ForEach-Object { $_ }) }
 $global:groupFile = Join-Path $PSScriptRoot 'groups.json'
@@ -29,12 +30,13 @@ function Save-Data {
 <Border Margin="3" CornerRadius="20" BorderThickness="0" Padding="12,8,12,12"><Border.Background><SolidColorBrush Color="#01182028"/></Border.Background>
 
 <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<Border x:Name="Header" Background="#803D5362" CornerRadius="8" Padding="10,8" Margin="0,0,0,12" ToolTip="点击展开或收起，按住拖动"><DockPanel><Button x:Name="Close" DockPanel.Dock="Right" Content="×" ToolTip="关闭"/><TextBlock x:Name="Date" FontSize="19" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/></DockPanel></Border>
+<Border x:Name="Header" Background="#803D5362" CornerRadius="8" Padding="10,8" Margin="0,0,0,12" ToolTip="点击展开或收起，按住拖动"><DockPanel><Button x:Name="Close" DockPanel.Dock="Right" Content="×" ToolTip="关闭"/><Button x:Name="Lock" DockPanel.Dock="Right" Content="锁定" FontSize="11" Padding="6,4"/><TextBlock x:Name="Date" FontSize="19" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/></DockPanel></Border>
 <Grid x:Name="GroupInput" Grid.Row="2" Margin="0,8,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions><Border Background="#26374856" CornerRadius="6" Padding="8,7"><Grid><TextBox x:Name="QuickGroup" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF" CaretBrush="#FFFFFF" FontSize="14"/><TextBlock x:Name="QuickGroupHint" Text="新建组" Foreground="#B8C8D2" FontSize="14" IsHitTestVisible="False"/></Grid></Border><Button x:Name="NewGroup" Grid.Column="1" Content="✓" Foreground="#DAFFF2"/></Grid><ScrollViewer x:Name="ListArea" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Rows"/></ScrollViewer><Grid x:Name="ItemInput" Grid.Row="3" Margin="0,8,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions><Border Background="#26374856" CornerRadius="6" Padding="8,7"><Grid><TextBox x:Name="QuickTitle" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF" CaretBrush="#FFFFFF" FontSize="14"/><TextBlock x:Name="QuickTitleHint" Text="新建事项" Foreground="#B8C8D2" FontSize="14" IsHitTestVisible="False"/></Grid></Border><Button x:Name="New" Grid.Column="1" Content="✓" Foreground="#DAFFF2"/></Grid><Thumb x:Name="HeightGrip" Grid.Row="4" Height="18" Cursor="SizeNS" ToolTip="上下拖动调整高度"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Background="Transparent"><Border Width="42" Height="3" CornerRadius="1.5" Background="White" Opacity="0.85" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid></ControlTemplate></Thumb.Template></Thumb></Grid></Border></Window>
 "@
 $global:window = [Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($xaml))
+$window.Add_ToolTipOpening({ $_.Handled = $true })
 $global:rows = $window.FindName('Rows')
-$window.FindName('HeightGrip').Add_DragDelta({ $window.Height = [Math]::Max($window.MinHeight, $window.Height + $_.VerticalChange) })
+$window.FindName('HeightGrip').Add_DragDelta({ if ($global:locked) { return }; $window.Height = [Math]::Max($window.MinHeight, $window.Height + $_.VerticalChange) })
 $global:dragScrollY = -1
 $global:dragActive = $false
 $global:dropSection = $null
@@ -60,7 +62,16 @@ function Toggle-List {
 $window.FindName('Date').Text = Get-Date -Format 'yyyy-MM-dd  HH:mm'
 $timer = [Windows.Threading.DispatcherTimer]::new(); $timer.Interval = [TimeSpan]::FromSeconds(1)
 $timer.Add_Tick({ $window.FindName('Date').Text = Get-Date -Format 'yyyy-MM-dd  HH:mm' }); $timer.Start()
-$window.FindName('Header').Add_MouseLeftButtonDown({ $global:headerStart = [Windows.Point]::new($window.Left,$window.Top); $window.DragMove(); if ([Math]::Abs($window.Left-$global:headerStart.X)+[Math]::Abs($window.Top-$global:headerStart.Y) -lt 3) { Toggle-List }; $_.Handled = $true })
+$window.FindName('Header').Add_MouseLeftButtonDown({ $global:headerStart = [Windows.Point]::new($window.Left,$window.Top); if (-not $global:locked) { $window.DragMove() }; if ([Math]::Abs($window.Left-$global:headerStart.X)+[Math]::Abs($window.Top-$global:headerStart.Y) -lt 3) { Toggle-List }; $_.Handled = $true })
+function Toggle-Lock {
+    $global:locked = -not $global:locked
+    $window.ResizeMode = if ($global:locked) { 'NoResize' } else { 'CanResize' }
+    $window.FindName('HeightGrip').IsEnabled = -not $global:locked
+    $window.FindName('HeightGrip').Opacity = if ($global:locked) { .25 } else { 1 }
+    $window.FindName('Lock').Content = if ($global:locked) { '已锁定' } else { '锁定' }
+    $window.FindName('Lock').Background = if ($global:locked) { '#5079BCA9' } else { 'Transparent' }
+}
+$window.FindName('Lock').Add_Click({ Toggle-Lock })
 $window.FindName('Close').Add_Click({ $global:window.Close() })
 function Delete-Record($id) {
     $global:items = @($global:items | Where-Object id -ne $id); Save-Data; Render-Rows
@@ -153,6 +164,8 @@ function Render-Rows {
         $alpha = if ($global:selected -eq $name) { '50' } else { '12' }
         $baseColor = '#' + $alpha + $color.Substring(1)
         $heading.Background = $baseColor; $heading.Tag = $baseColor
+        $heading.Add_MouseEnter({ $base = [string]$this.Tag; $alpha = [Convert]::ToInt32($base.Substring(1,2),16); $hover = [Math]::Min(255,$alpha+30); $this.Background = '#' + $hover.ToString('X2') + $base.Substring(3) })
+        $heading.Add_MouseLeave({ $this.Background = [string]$this.Tag })
         $heading.Add_SizeChanged({ $this.Clip = [Windows.Media.RectangleGeometry]::new([Windows.Rect]::new(0,0,$this.ActualWidth,$this.ActualHeight),7,7) })
 
         $remove = [Windows.Controls.Button]::new(); $remove.Content = '×'; $remove.ToolTip = '删除组'; $remove.Padding = '6,3'; $remove.Tag = $name; [Windows.Controls.DockPanel]::SetDock($remove,'Right'); $null = $heading.Children.Add($remove); $remove.Add_Click({ Delete-Group ([string]$this.Tag) })
@@ -310,6 +323,19 @@ if ($SmokeTest) {
     $oldHeight = $window.Height
     $window.FindName('HeightGrip').RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(0,20))
     if ($window.Height -ne $oldHeight + 20) { throw 'Height grip failed' }
+    Toggle-Lock
+    if (-not $global:locked -or $window.ResizeMode -ne 'NoResize' -or $window.FindName('HeightGrip').IsEnabled) { throw 'Lock failed' }
+    $h = $window.Height
+    $window.FindName('HeightGrip').RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(0,20))
+    if ($window.Height -ne $h) { throw 'Locked resize must be ignored' }
+    Toggle-Lock
+    if ($window.ResizeMode -ne 'CanResize') { throw 'Unlock failed' }
+    $head = $global:rows.Children[0].Children[0]
+    $baseAlpha = $head.Background.Color.A
+    $hoverEvent = [Windows.Input.MouseEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice,0); $hoverEvent.RoutedEvent = [Windows.UIElement]::MouseEnterEvent; $head.RaiseEvent($hoverEvent)
+    if ($head.Background.Color.A -le $baseAlpha) { throw 'Hover failed' }
+    $hoverEvent.RoutedEvent = [Windows.UIElement]::MouseLeaveEvent; $head.RaiseEvent($hoverEvent)
+    if ($head.Background.Color.A -ne $baseAlpha) { throw 'Hover restore failed' }
     $window.Close(); 'Group click, archive toggle, creation and restore checks OK'; exit
 }
 $null = $window.ShowDialog()
