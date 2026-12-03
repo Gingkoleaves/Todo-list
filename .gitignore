@@ -1,0 +1,7 @@
+entries.json
+entries.json.*
+groups.json
+groups.json.*
+preview.png
+*.tmp
+__pycache__/
