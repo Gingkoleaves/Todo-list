@@ -230,7 +230,81 @@ class Diary:
         title.focus_set()
 
 
+class CompactDiary(Diary):
+    def __init__(self, root):
+        self.root, self.day, self.current = root, date.today(), None
+        self.data = {'projects': []}
+        if DATA.exists():
+            self.data = json.loads(DATA.read_text(encoding='utf-8'))
+        root.title('留白 · 日记')
+        root.geometry('+100+100')
+        root.overrideredirect(True)
+        root.configure(bg='#ff00ff')
+        root.attributes('-transparentcolor', '#ff00ff')
+        root.attributes('-topmost', True)
+        self.body = tk.Frame(root, bg='#ff00ff')
+        self.body.pack(fill='both', expand=True, padx=6, pady=4)
+        menu = tk.Menu(root, tearoff=False)
+        menu.add_command(label='前一天', command=lambda: self.change_day(-1))
+        menu.add_command(label='后一天', command=lambda: self.change_day(1))
+        menu.add_command(label='今天', command=self.today)
+        menu.add_command(label='关闭', command=root.destroy)
+        root.bind('<Button-3>', lambda e: menu.tk_popup(e.x_root, e.y_root))
+        self.render()
+
+    def refresh_projects(self):
+        pass
+
+    def render(self):
+        for w in self.body.winfo_children():
+            w.destroy()
+        def label(parent, text, color=FG):
+            return tk.Label(parent, text=text, bg='#ff00ff', fg=color, font=('Microsoft YaHei UI', 10), justify='left', anchor='w', wraplength=225)
+        header = label(self.body, self.day.strftime('%m / %d') + ' · 日记', MUTED)
+        header.pack(fill='x')
+        header.bind('<ButtonPress-1>', self.drag_start)
+        header.bind('<B1-Motion>', self.drag)
+        for p in self.data['projects']:
+            tasks = [t for t in p['tasks'] if t['date'] == self.day.isoformat()]
+            if not tasks:
+                continue
+            label(self.body, p['name'], ACCENT).pack(fill='x', pady=(6, 0))
+            for t in tasks:
+                row = tk.Frame(self.body, bg='#ff00ff')
+                row.pack(fill='x', pady=2)
+                check = label(row, '☑' if t['done'] else '☐', ACCENT)
+                check.pack(side='right', anchor='n')
+                def toggle(e, task=t):
+                    task['done'] = not task['done']
+                    self.save()
+                    self.render()
+                check.bind('<Button-1>', toggle)
+                text = t['title'] + ('\n' + t['description'] if t['description'] else '')
+                entry = label(row, text, MUTED if t['done'] else FG)
+                entry.pack(side='left')
+                def edit(e, project=p, task=t):
+                    self.current = project
+                    self.editor(task)
+                entry.bind('<Double-Button-1>', edit)
+        new = label(self.body, '＋ 新建', ACCENT)
+        new.pack(fill='x', pady=(6, 0))
+        new.bind('<Button-1>', lambda e: self.new_record())
+        self.root.update_idletasks()
+        self.root.geometry(f'270x{self.body.winfo_reqheight()+8}')
+
+    def new_record(self):
+        name = simpledialog.askstring('新建', '项目名称（输入已有名称可继续添加）', initialvalue=self.current['name'] if self.current else '日常', parent=self.root)
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        self.current = next((p for p in self.data['projects'] if p['name'] == name), None)
+        if self.current is None:
+            self.current = {'id': uuid4().hex, 'name': name, 'tasks': []}
+            self.data['projects'].append(self.current)
+        self.editor()
+
+
 if __name__ == '__main__':
     root = tk.Tk()
-    Diary(root)
+    CompactDiary(root)
     root.mainloop()
