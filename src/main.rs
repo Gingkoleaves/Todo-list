@@ -44,15 +44,20 @@ struct Diary {
     hidden: bool,
     quitting: bool,
 }
-fn input_hover(ui: &mut Ui) {
+fn input_hover(ui: &mut Ui, id: &str) {
     let rect = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 28.));
-    if ui
+    let active = ui
         .input(|i| i.pointer.hover_pos())
         .is_some_and(|p| rect.contains(p))
-    {
-        ui.painter()
-            .rect_filled(rect, 4, Color32::from_white_alpha(22));
-    }
+        || ui.memory(|m| m.has_focus(Id::new(id)));
+    let t = ui
+        .ctx()
+        .animate_bool_with_time(Id::new((id, "highlight")), active, 0.14);
+    ui.painter().rect_filled(
+        rect,
+        7,
+        Color32::from_rgba_unmultiplied(139, 228, 207, (12. + 25. * t) as u8),
+    );
 }
 fn save_button(ui: &mut Ui) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(24., 28.), Sense::click());
@@ -351,11 +356,12 @@ impl Diary {
         });
     }
     fn footer(&mut self, ui: &mut Ui) {
-        input_hover(ui);
+        input_hover(ui, "new-group");
         ui.horizontal(|ui| {
             let r = ui.add_sized(
                 [ui.available_width() - 30., 28.],
                 TextEdit::singleline(&mut self.new_group)
+                    .id(Id::new("new-group"))
                     .frame(egui::Frame::NONE)
                     .hint_text("新建组"),
             );
@@ -373,11 +379,12 @@ impl Diary {
                 }
             }
         });
-        input_hover(ui);
+        input_hover(ui, "new-item");
         ui.horizontal(|ui| {
             let r = ui.add_sized(
                 [ui.available_width() - 30., 28.],
                 TextEdit::singleline(&mut self.new_item)
+                    .id(Id::new("new-item"))
                     .frame(egui::Frame::NONE)
                     .hint_text("新建事项"),
             );
@@ -497,17 +504,34 @@ impl Diary {
         if self.editing.as_ref() == Some(&item.id) {
             if let Some(record) = self.data.items.iter_mut().find(|i| i.id == item.id) {
                 let mut changed = false;
-                changed |= ui
-                    .add(TextEdit::singleline(&mut record.title).desired_width(f32::INFINITY))
-                    .changed();
-                changed |= ui
-                    .add(
-                        TextEdit::multiline(&mut record.description)
-                            .desired_rows(3)
-                            .desired_width(f32::INFINITY)
-                            .hint_text("描述 / 日记 · 自动保存"),
-                    )
-                    .changed();
+                egui::Frame::NONE
+                    .fill(Color32::from_rgba_unmultiplied(27, 49, 54, 105))
+                    .corner_radius(9)
+                    .inner_margin(10)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 8.;
+                        changed |= ui
+                            .add(
+                                TextEdit::singleline(&mut record.title)
+                                    .frame(egui::Frame::NONE)
+                                    .text_color(Color32::from_rgb(215, 247, 237))
+                                    .font(FontId::proportional(15.))
+                                    .desired_width(f32::INFINITY)
+                                    .hint_text("事项标题"),
+                            )
+                            .changed();
+                        ui.separator();
+                        changed |= ui
+                            .add(
+                                TextEdit::multiline(&mut record.description)
+                                    .frame(egui::Frame::NONE)
+                                    .text_color(Color32::from_rgb(230, 238, 239))
+                                    .desired_rows(3)
+                                    .desired_width(f32::INFINITY)
+                                    .hint_text("写下描述或日记… · 自动保存"),
+                            )
+                            .changed();
+                    });
                 if changed {
                     self.changed();
                 }
