@@ -64,7 +64,7 @@ Windows 透明层显式启用 DWM alpha 合成，绕过部分 OpenGL 驱动错�
 
 ## 历史
 
-旧 PowerShell 原型保留在 `Diary.ps1` 和历史提交中，仅供参考；当前发布入口为 Rust 二进制。
+旧 PowerShell 原型及 `.bat` 启动器已从当前源码中移除，可从历史提交恢复。当前 Windows 入口为 `liubai.exe`，Linux 入口为 `liubai`，均不依赖脚本解释器。
 历史恢复见 [VERSION_HISTORY.md](VERSION_HISTORY.md)。
 
 ## 开源许可
