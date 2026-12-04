@@ -59,6 +59,22 @@ fn input_hover(ui: &mut Ui, id: &str) {
         Color32::from_rgba_unmultiplied(139, 228, 207, (12. + 25. * t) as u8),
     );
 }
+fn creation_input(ui: &mut Ui, value: &mut String, id: &str, hint: &str) -> Response {
+    ui.scope(|ui| {
+        ui.visuals_mut().weak_text_color = Some(Color32::WHITE);
+        ui.add_sized(
+            [ui.available_width() - 30., 28.],
+            TextEdit::singleline(value)
+                .id(Id::new(id))
+                .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(14, 3)))
+                .vertical_align(Align::Center)
+                .font(FontId::proportional(15.))
+                .text_color(Color32::WHITE)
+                .hint_text(hint),
+        )
+    })
+    .inner
+}
 fn save_button(ui: &mut Ui) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(24., 28.), Sense::click());
     if response.hovered() {
@@ -358,17 +374,7 @@ impl Diary {
     fn footer(&mut self, ui: &mut Ui) {
         input_hover(ui, "new-group");
         ui.horizontal(|ui| {
-            let r = ui.add_sized(
-                [ui.available_width() - 30., 28.],
-                TextEdit::singleline(&mut self.new_group)
-                    .id(Id::new("new-group"))
-                    .frame(egui::Frame::NONE)
-                    .margin(Margin::symmetric(10, 3))
-                    .vertical_align(Align::Center)
-                    .font(FontId::proportional(15.))
-                    .text_color(Color32::from_rgb(225, 250, 242))
-                    .hint_text(RichText::new("新建组").color(Color32::from_rgb(184, 232, 217))),
-            );
+            let r = creation_input(ui, &mut self.new_group, "new-group", "新建组");
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if save_button(ui).clicked() || enter {
                 let g = self.new_group.trim().to_string();
@@ -385,17 +391,7 @@ impl Diary {
         });
         input_hover(ui, "new-item");
         ui.horizontal(|ui| {
-            let r = ui.add_sized(
-                [ui.available_width() - 30., 28.],
-                TextEdit::singleline(&mut self.new_item)
-                    .id(Id::new("new-item"))
-                    .frame(egui::Frame::NONE)
-                    .margin(Margin::symmetric(10, 3))
-                    .vertical_align(Align::Center)
-                    .font(FontId::proportional(15.))
-                    .text_color(Color32::from_rgb(225, 250, 242))
-                    .hint_text(RichText::new("新建事项").color(Color32::from_rgb(184, 232, 217))),
-            );
+            let r = creation_input(ui, &mut self.new_item, "new-item", "新建事项");
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if save_button(ui).clicked() || enter {
                 let title = self.new_item.trim().to_string();
