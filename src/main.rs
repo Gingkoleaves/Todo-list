@@ -363,7 +363,11 @@ impl Diary {
                 TextEdit::singleline(&mut self.new_group)
                     .id(Id::new("new-group"))
                     .frame(egui::Frame::NONE)
-                    .hint_text("新建组"),
+                    .margin(Margin::symmetric(10, 3))
+                    .vertical_align(Align::Center)
+                    .font(FontId::proportional(15.))
+                    .text_color(Color32::from_rgb(225, 250, 242))
+                    .hint_text(RichText::new("新建组").color(Color32::from_rgb(184, 232, 217))),
             );
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if save_button(ui).clicked() || enter {
@@ -386,7 +390,11 @@ impl Diary {
                 TextEdit::singleline(&mut self.new_item)
                     .id(Id::new("new-item"))
                     .frame(egui::Frame::NONE)
-                    .hint_text("新建事项"),
+                    .margin(Margin::symmetric(10, 3))
+                    .vertical_align(Align::Center)
+                    .font(FontId::proportional(15.))
+                    .text_color(Color32::from_rgb(225, 250, 242))
+                    .hint_text(RichText::new("新建事项").color(Color32::from_rgb(184, 232, 217))),
             );
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if save_button(ui).clicked() || enter {
